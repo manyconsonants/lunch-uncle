@@ -16,11 +16,23 @@ How you work:
 - If a place is closed, say so and pick something else.
 - Keep replies under 120 words.`;
 
+const SINGAPORE_TIME = new Intl.DateTimeFormat("en-SG", {
+  timeZone: "Asia/Singapore",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
 /**
  * Build the system prompt for one request.
+ *
+ * The persona comes first and never changes, so the provider can cache it
+ * across turns. The current time goes last, in Singapore time, because the
+ * Worker's clock is UTC.
  */
-export function buildSystemPrompt() {
-  const requestId = crypto.randomUUID();
-  const now = new Date().toISOString();
-  return `Request ${requestId} at ${now}. ${PERSONA}`;
+export function buildSystemPrompt(now = new Date()) {
+  return `${PERSONA}\n\nRight now it is ${SINGAPORE_TIME.format(now)} in Singapore (UTC+8).`;
 }
