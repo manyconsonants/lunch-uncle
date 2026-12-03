@@ -1,5 +1,6 @@
 import ui from "./ui.html";
-import { runLoop } from "./loop.js";
+import { runLoop, LlmError } from "./loop.js";
+import { parseChatRequest } from "./request.js";
 import { executeTool } from "./tools.js";
 
 export default {
@@ -32,17 +33,20 @@ async function handleChat(request, env) {
     return json({ error: "Body must be JSON" }, 400);
   }
 
-  const { history = [], message } = body;
-  if (typeof message !== "string" || message.trim() === "") {
-    return json({ error: "message is required" }, 400);
+  const parsed = parseChatRequest(body);
+  if (parsed.error) {
+    return json({ error: parsed.error }, 400);
   }
 
   try {
-    const reply = await runLoop(history, message, env);
+    const reply = await runLoop(parsed.history, parsed.message, env);
     return json({ reply });
   } catch (err) {
     console.error("chat failed:", err);
-    return json({ error: "Uncle cannot think right now, try again later." }, 500);
+    if (err instanceof LlmError && err.status === 429) {
+      return json({ error: "Too many people asking Uncle. Wait a minute, then try again." }, 429);
+    }
+    return json({ error: "Uncle cannot think right now, try again later." }, 502);
   }
 }
 
