@@ -1,5 +1,6 @@
 import ui from "./ui.html";
 import { runLoop } from "./loop.js";
+import { executeTool } from "./tools.js";
 
 export default {
   async fetch(request, env) {
@@ -9,6 +10,10 @@ export default {
       return new Response(ui, {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
+    }
+
+    if (request.method === "GET" && pathname === "/weather") {
+      return handleWeather(env);
     }
 
     if (request.method === "POST" && pathname === "/chat") {
@@ -41,9 +46,21 @@ async function handleChat(request, env) {
   }
 }
 
-function json(data, status = 200) {
+// The page shows the rain forecast on load, without a round trip through the model.
+async function handleWeather(env) {
+  try {
+    const result = JSON.parse(await executeTool("get_rain_forecast", {}, env));
+    if (result.error) return json(result, 502);
+    return json(result, 200, { "cache-control": "public, max-age=300" });
+  } catch (err) {
+    console.error("weather failed:", err);
+    return json({ error: "Forecast not available" }, 502);
+  }
+}
+
+function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...extraHeaders },
   });
 }
